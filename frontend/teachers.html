@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teachers - Student Management System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+</head>
+
+<body>
+    <div class="page-loader" id="pageLoader">
+        <div class="loader"></div>
+    </div>
+
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">📚</div>
+                <h2>SMS</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+                <a href="students.html" class="nav-item"><span class="nav-icon">👨‍🎓</span><span>Students</span></a>
+                <a href="teachers.html" class="nav-item active"><span
+                        class="nav-icon">👨‍🏫</span><span>Teachers</span></a>
+                <a href="grades.html" class="nav-item"><span class="nav-icon">📝</span><span>Grades</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">U</div>
+                    <div class="user-details">
+                        <span class="user-name" id="userName">User</span>
+                        <span class="user-role" id="userRole">Role</span>
+                    </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="api.logout()">Logout</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <div>
+                    <h1>Teachers</h1>
+                    <p class="text-gray">Manage teacher records</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal()">+ Add Teacher</button>
+            </header>
+
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search teachers..." oninput="filterTeachers()">
+            </div>
+
+            <div class="card">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Teacher ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Department</th>
+                                <th>Subject</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teachersTable">
+                            <tr>
+                                <td colspan="7" class="text-gray">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="modal-overlay" id="teacherModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalTitle">Add Teacher</h3>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="teacherForm" onsubmit="saveTeacher(event)">
+                <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;">
+                    <input type="hidden" id="teacherId">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div class="input-group">
+                            <label for="firstName">First Name</label>
+                            <input type="text" id="firstName" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="lastName">Last Name</label>
+                            <input type="text" id="lastName" required>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" required>
+                    </div>
+                    <div class="input-group" id="passwordGroup">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" minlength="6">
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div class="input-group">
+                            <label for="department">Department</label>
+                            <input type="text" id="department" placeholder="e.g., Science">
+                        </div>
+                        <div class="input-group">
+                            <label for="subject">Subject</label>
+                            <input type="text" id="subject" placeholder="e.g., Physics">
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label for="qualification">Qualification</label>
+                        <input type="text" id="qualification" placeholder="e.g., M.Sc Physics">
+                    </div>
+                    <div class="input-group">
+                        <label for="experience">Experience (Years)</label>
+                        <input type="number" id="experience" min="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        const user = api.getUser();
+        if (!user || user.role !== 'teacher') window.location.href = 'index.html';
+
+        document.getElementById('userName').textContent = `${user.firstName} ${user.lastName}`;
+        document.getElementById('userRole').textContent = 'Teacher';
+        document.getElementById('userAvatar').textContent = user.firstName.charAt(0);
+
+        let teachers = [];
+
+        async function loadTeachers() {
+            try {
+                const res = await api.getTeachers();
+                teachers = res.data || [];
+                renderTeachers(teachers);
+            } catch (err) {
+                console.error(err);
+            }
+            document.getElementById('pageLoader').style.display = 'none';
+        }
+
+        function renderTeachers(data) {
+            const tbody = document.getElementById('teachersTable');
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-gray">No teachers found</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(t => `
+                <tr>
+                    <td>${t.teacherId}</td>
+                    <td>${t.user?.firstName} ${t.user?.lastName}</td>
+                    <td>${t.user?.email}</td>
+                    <td>${t.department || '-'}</td>
+                    <td>${t.subject || '-'}</td>
+                    <td><span class="badge badge-${t.user?.isActive ? 'success' : 'danger'}">${t.user?.isActive ? 'Active' : 'Inactive'}</span></td>
+                    <td class="actions-cell">
+                        <button class="btn btn-secondary btn-icon" onclick="editTeacher(${t.id})">✏️</button>
+                        <button class="btn btn-danger btn-icon" onclick="deleteTeacher(${t.id})">🗑️</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function filterTeachers() {
+            const q = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = teachers.filter(t =>
+                t.teacherId.toLowerCase().includes(q) ||
+                t.user?.firstName.toLowerCase().includes(q) ||
+                t.user?.lastName.toLowerCase().includes(q) ||
+                t.department?.toLowerCase().includes(q) ||
+                t.subject?.toLowerCase().includes(q)
+            );
+            renderTeachers(filtered);
+        }
+
+        function openModal(isEdit = false) {
+            document.getElementById('modalTitle').textContent = isEdit ? 'Edit Teacher' : 'Add Teacher';
+            document.getElementById('passwordGroup').style.display = isEdit ? 'none' : 'block';
+            document.getElementById('teacherModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('teacherModal').classList.remove('active');
+            document.getElementById('teacherForm').reset();
+            document.getElementById('teacherId').value = '';
+        }
+
+        async function editTeacher(id) {
+            const t = teachers.find(tc => tc.id === id);
+            if (!t) return;
+            document.getElementById('teacherId').value = t.id;
+            document.getElementById('firstName').value = t.user?.firstName || '';
+            document.getElementById('lastName').value = t.user?.lastName || '';
+            document.getElementById('email').value = t.user?.email || '';
+            document.getElementById('department').value = t.department || '';
+            document.getElementById('subject').value = t.subject || '';
+            document.getElementById('qualification').value = t.qualification || '';
+            document.getElementById('experience').value = t.experience || '';
+            openModal(true);
+        }
+
+        async function saveTeacher(e) {
+            e.preventDefault();
+            const id = document.getElementById('teacherId').value;
+            const data = {
+                firstName: document.getElementById('firstName').value,
+                lastName: document.getElementById('lastName').value,
+                email: document.getElementById('email').value,
+                department: document.getElementById('department').value,
+                subject: document.getElementById('subject').value,
+                qualification: document.getElementById('qualification').value,
+                experience: parseInt(document.getElementById('experience').value) || 0
+            };
+            if (!id) data.password = document.getElementById('password').value;
+
+            try {
+                if (id) {
+                    await api.updateTeacher(id, data);
+                    showAlert('Teacher updated successfully');
+                } else {
+                    await api.createTeacher(data);
+                    showAlert('Teacher created successfully');
+                }
+                closeModal();
+                loadTeachers();
+            } catch (err) {
+                showAlert(err.message, 'error');
+            }
+        }
+
+        async function deleteTeacher(id) {
+            if (!confirm('Are you sure you want to deactivate this teacher?')) return;
+            try {
+                await api.deleteTeacher(id);
+                showAlert('Teacher deactivated successfully');
+                loadTeachers();
+            } catch (err) {
+                showAlert(err.message, 'error');
+            }
+        }
+
+        loadTeachers();
+    </script>
+</body>
+
+</html>

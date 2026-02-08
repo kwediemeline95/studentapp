@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grades - Student Management System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+</head>
+
+<body>
+    <div class="page-loader" id="pageLoader">
+        <div class="loader"></div>
+    </div>
+
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">📚</div>
+                <h2>SMS</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+                <a href="students.html" class="nav-item" id="navStudents"><span
+                        class="nav-icon">👨‍🎓</span><span>Students</span></a>
+                <a href="teachers.html" class="nav-item" id="navTeachers"><span
+                        class="nav-icon">👨‍🏫</span><span>Teachers</span></a>
+                <a href="grades.html" class="nav-item active"><span class="nav-icon">📝</span><span>Grades</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">U</div>
+                    <div class="user-details">
+                        <span class="user-name" id="userName">User</span>
+                        <span class="user-role" id="userRole">Role</span>
+                    </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="api.logout()">Logout</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <div>
+                    <h1 id="pageTitle">Grades</h1>
+                    <p class="text-gray" id="pageSubtitle">Manage academic grades</p>
+                </div>
+                <button class="btn btn-primary" id="addGradeBtn" onclick="openModal()">+ Assign Grade</button>
+            </header>
+
+            <div class="stats-grid" id="gradeStats"></div>
+
+            <div class="card" style="margin-top:24px;">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th id="studentHeader">Student</th>
+                                <th>Subject</th>
+                                <th>Score</th>
+                                <th>Type</th>
+                                <th>Date</th>
+                                <th id="actionsHeader">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gradesTable">
+                            <tr>
+                                <td colspan="6" class="text-gray">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="modal-overlay" id="gradeModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalTitle">Assign Grade</h3>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="gradeForm" onsubmit="saveGrade(event)">
+                <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;">
+                    <input type="hidden" id="gradeId">
+                    <div class="input-group">
+                        <label for="studentId">Student</label>
+                        <select id="studentId" required></select>
+                    </div>
+                    <div class="input-group">
+                        <label for="subject">Subject</label>
+                        <input type="text" id="subject" required placeholder="e.g., Mathematics">
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div class="input-group">
+                            <label for="score">Score</label>
+                            <input type="number" id="score" required min="0" max="100" step="0.01">
+                        </div>
+                        <div class="input-group">
+                            <label for="maxScore">Max Score</label>
+                            <input type="number" id="maxScore" value="100" min="1">
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label for="gradeType">Grade Type</label>
+                        <select id="gradeType" required>
+                            <option value="exam">Exam</option>
+                            <option value="quiz">Quiz</option>
+                            <option value="assignment">Assignment</option>
+                            <option value="project">Project</option>
+                            <option value="midterm">Midterm</option>
+                            <option value="final">Final</option>
+                        </select>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div class="input-group">
+                            <label for="semester">Semester</label>
+                            <input type="text" id="semester" placeholder="e.g., Fall 2026">
+                        </div>
+                        <div class="input-group">
+                            <label for="academicYear">Academic Year</label>
+                            <input type="text" id="academicYear" placeholder="e.g., 2025-26">
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label for="comments">Comments</label>
+                        <textarea id="comments" rows="2" placeholder="Optional comments"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        const user = api.getUser();
+        if (!user) window.location.href = 'index.html';
+
+        const isTeacher = user.role === 'teacher';
+
+        document.getElementById('userName').textContent = `${user.firstName} ${user.lastName}`;
+        document.getElementById('userRole').textContent = user.role.charAt(0).toUpperCase() + user.role.slice(1);
+        document.getElementById('userAvatar').textContent = user.firstName.charAt(0);
+
+        if (!isTeacher) {
+            document.getElementById('navStudents').style.display = 'none';
+            document.getElementById('navTeachers').style.display = 'none';
+            document.getElementById('addGradeBtn').style.display = 'none';
+            document.getElementById('pageTitle').textContent = 'My Grades';
+            document.getElementById('pageSubtitle').textContent = 'View your academic records';
+            document.getElementById('studentHeader').textContent = 'Teacher';
+            document.getElementById('actionsHeader').style.display = 'none';
+        }
+
+        let grades = [];
+        let students = [];
+
+        async function loadData() {
+            try {
+                if (isTeacher) {
+                    const [gradesRes, studentsRes] = await Promise.all([
+                        api.getMyAssignedGrades(),
+                        api.getStudents()
+                    ]);
+                    grades = gradesRes.data || [];
+                    students = studentsRes.data || [];
+
+                    const studentSelect = document.getElementById('studentId');
+                    studentSelect.innerHTML = students.map(s =>
+                        `<option value="${s.id}">${s.user?.firstName} ${s.user?.lastName} (${s.studentId})</option>`
+                    ).join('');
+                } else {
+                    const res = await api.getMyGrades();
+                    grades = res.data || [];
+                }
+
+                renderGrades();
+                renderStats();
+            } catch (err) {
+                console.error(err);
+            }
+            document.getElementById('pageLoader').style.display = 'none';
+        }
+
+        function renderGrades() {
+            const tbody = document.getElementById('gradesTable');
+            if (grades.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-gray">No grades found</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = grades.map(g => {
+                const personName = isTeacher
+                    ? `${g.student?.user?.firstName} ${g.student?.user?.lastName}`
+                    : `${g.teacher?.user?.firstName} ${g.teacher?.user?.lastName}`;
+                const actions = isTeacher ? `
+                    <td class="actions-cell">
+                        <button class="btn btn-secondary btn-icon" onclick="editGrade(${g.id})">✏️</button>
+                        <button class="btn btn-danger btn-icon" onclick="deleteGrade(${g.id})">🗑️</button>
+                    </td>
+                ` : '<td style="display:none;"></td>';
+
+                return `
+                    <tr>
+                        <td>${personName}</td>
+                        <td>${g.subject}</td>
+                        <td><span class="badge badge-${getGradeColor(g.score)}">${g.score}/${g.maxScore}</span></td>
+                        <td>${g.gradeType}</td>
+                        <td>${formatDate(g.gradedAt)}</td>
+                        ${actions}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderStats() {
+            const stats = document.getElementById('gradeStats');
+            const total = grades.length;
+            const avg = total > 0 ? (grades.reduce((a, g) => a + parseFloat(g.score), 0) / total).toFixed(1) : 0;
+            const highest = total > 0 ? Math.max(...grades.map(g => parseFloat(g.score))) : 0;
+
+            stats.innerHTML = `
+                <div class="stat-card">
+                    <h4>Total Grades</h4>
+                    <div class="stat-value">${total}</div>
+                </div>
+                <div class="stat-card">
+                    <h4>Average Score</h4>
+                    <div class="stat-value">${avg}%</div>
+                </div>
+                <div class="stat-card">
+                    <h4>Highest Score</h4>
+                    <div class="stat-value">${highest}%</div>
+                </div>
+            `;
+        }
+
+        function openModal(isEdit = false) {
+            document.getElementById('modalTitle').textContent = isEdit ? 'Edit Grade' : 'Assign Grade';
+            document.getElementById('gradeModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('gradeModal').classList.remove('active');
+            document.getElementById('gradeForm').reset();
+            document.getElementById('gradeId').value = '';
+        }
+
+        function editGrade(id) {
+            const g = grades.find(gr => gr.id === id);
+            if (!g) return;
+            document.getElementById('gradeId').value = g.id;
+            document.getElementById('studentId').value = g.studentId;
+            document.getElementById('subject').value = g.subject;
+            document.getElementById('score').value = g.score;
+            document.getElementById('maxScore').value = g.maxScore;
+            document.getElementById('gradeType').value = g.gradeType;
+            document.getElementById('semester').value = g.semester || '';
+            document.getElementById('academicYear').value = g.academicYear || '';
+            document.getElementById('comments').value = g.comments || '';
+            openModal(true);
+        }
+
+        async function saveGrade(e) {
+            e.preventDefault();
+            const id = document.getElementById('gradeId').value;
+            const data = {
+                studentId: parseInt(document.getElementById('studentId').value),
+                subject: document.getElementById('subject').value,
+                score: parseFloat(document.getElementById('score').value),
+                maxScore: parseFloat(document.getElementById('maxScore').value),
+                gradeType: document.getElementById('gradeType').value,
+                semester: document.getElementById('semester').value,
+                academicYear: document.getElementById('academicYear').value,
+                comments: document.getElementById('comments').value
+            };
+
+            try {
+                if (id) {
+                    await api.updateGrade(id, data);
+                    showAlert('Grade updated successfully');
+                } else {
+                    await api.createGrade(data);
+                    showAlert('Grade assigned successfully');
+                }
+                closeModal();
+                loadData();
+            } catch (err) {
+                showAlert(err.message, 'error');
+            }
+        }
+
+        async function deleteGrade(id) {
+            if (!confirm('Are you sure you want to delete this grade?')) return;
+            try {
+                await api.deleteGrade(id);
+                showAlert('Grade deleted successfully');
+                loadData();
+            } catch (err) {
+                showAlert(err.message, 'error');
+            }
+        }
+
+        loadData();
+    </script>
+</body>
+
+</html>

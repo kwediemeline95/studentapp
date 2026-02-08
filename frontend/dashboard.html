@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Student Management System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+</head>
+
+<body>
+    <div class="page-loader" id="pageLoader">
+        <div class="loader"></div>
+    </div>
+
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">📚</div>
+                <h2>SMS</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item active">
+                    <span class="nav-icon">📊</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="students.html" class="nav-item" id="navStudents">
+                    <span class="nav-icon">👨‍🎓</span>
+                    <span>Students</span>
+                </a>
+                <a href="teachers.html" class="nav-item" id="navTeachers">
+                    <span class="nav-icon">👨‍🏫</span>
+                    <span>Teachers</span>
+                </a>
+                <a href="grades.html" class="nav-item">
+                    <span class="nav-icon">📝</span>
+                    <span>Grades</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">U</div>
+                    <div class="user-details">
+                        <span class="user-name" id="userName">User</span>
+                        <span class="user-role" id="userRole">Role</span>
+                    </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="api.logout()">Logout</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <div>
+                    <h1>Dashboard</h1>
+                    <p class="text-gray">Welcome back! Here's your overview.</p>
+                </div>
+                <div class="header-actions">
+                    <span class="date-display" id="dateDisplay"></span>
+                </div>
+            </header>
+
+            <section class="stats-grid" id="statsGrid"></section>
+
+            <section class="dashboard-grid">
+                <div class="card" id="recentActivityCard">
+                    <h3>Recent Activity</h3>
+                    <div class="activity-list" id="activityList">
+                        <p class="text-gray">Loading...</p>
+                    </div>
+                </div>
+                <div class="card" id="quickActionsCard">
+                    <h3>Quick Actions</h3>
+                    <div class="quick-actions" id="quickActions"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        const user = api.getUser();
+        if (!user) window.location.href = 'index.html';
+
+        document.getElementById('userName').textContent = `${user.firstName} ${user.lastName}`;
+        document.getElementById('userRole').textContent = user.role.charAt(0).toUpperCase() + user.role.slice(1);
+        document.getElementById('userAvatar').textContent = user.firstName.charAt(0);
+        document.getElementById('dateDisplay').textContent = new Date().toLocaleDateString('en-US', {
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+        });
+
+        // Hide nav items based on role
+        if (user.role === 'student') {
+            document.getElementById('navStudents').style.display = 'none';
+            document.getElementById('navTeachers').style.display = 'none';
+        }
+
+        async function loadDashboard() {
+            const statsGrid = document.getElementById('statsGrid');
+            const quickActions = document.getElementById('quickActions');
+            const activityList = document.getElementById('activityList');
+
+            if (user.role === 'teacher') {
+                try {
+                    const [studentsRes, teachersRes, gradesRes] = await Promise.all([
+                        api.getStudents(),
+                        api.getTeachers(),
+                        api.getMyAssignedGrades()
+                    ]);
+
+                    statsGrid.innerHTML = `
+                        <div class="stat-card">
+                            <h4>Total Students</h4>
+                            <div class="stat-value">${studentsRes.data?.length || 0}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h4>Total Teachers</h4>
+                            <div class="stat-value">${teachersRes.data?.length || 0}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h4>Grades Assigned</h4>
+                            <div class="stat-value">${gradesRes.data?.length || 0}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h4>Your Role</h4>
+                            <div class="stat-value">Teacher</div>
+                        </div>
+                    `;
+
+                    quickActions.innerHTML = `
+                        <a href="students.html" class="btn btn-primary">Manage Students</a>
+                        <a href="grades.html" class="btn btn-secondary">Assign Grades</a>
+                    `;
+
+                    if (gradesRes.data?.length > 0) {
+                        const recent = gradesRes.data.slice(0, 5);
+                        activityList.innerHTML = recent.map(g => `
+                            <div class="activity-item">
+                                <span class="badge badge-${getGradeColor(g.score)}">${g.score}</span>
+                                <span>${g.student?.user?.firstName} ${g.student?.user?.lastName} - ${g.subject}</span>
+                            </div>
+                        `).join('');
+                    } else {
+                        activityList.innerHTML = '<p class="text-gray">No recent grades assigned.</p>';
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            } else {
+                try {
+                    const gradesRes = await api.getMyGrades();
+                    const grades = gradesRes.data || [];
+                    const avg = grades.length > 0 ? (grades.reduce((a, g) => a + parseFloat(g.score), 0) / grades.length).toFixed(1) : 0;
+
+                    statsGrid.innerHTML = `
+                        <div class="stat-card">
+                            <h4>Total Grades</h4>
+                            <div class="stat-value">${grades.length}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h4>Average Score</h4>
+                            <div class="stat-value">${avg}%</div>
+                        </div>
+                        <div class="stat-card">
+                            <h4>Your Role</h4>
+                            <div class="stat-value">Student</div>
+                        </div>
+                    `;
+
+                    quickActions.innerHTML = `<a href="grades.html" class="btn btn-primary">View My Grades</a>`;
+
+                    if (grades.length > 0) {
+                        activityList.innerHTML = grades.slice(0, 5).map(g => `
+                            <div class="activity-item">
+                                <span class="badge badge-${getGradeColor(g.score)}">${g.score}</span>
+                                <span>${g.subject} - ${g.gradeType}</span>
+                            </div>
+                        `).join('');
+                    } else {
+                        activityList.innerHTML = '<p class="text-gray">No grades yet.</p>';
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+
+            document.getElementById('pageLoader').style.display = 'none';
+        }
+
+        loadDashboard();
+    </script>
+</body>
+
+</html>
